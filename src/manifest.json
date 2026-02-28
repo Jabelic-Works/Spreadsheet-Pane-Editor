@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Spreadsheet Pane Editor",
+  "version": "0.1.0",
+  "description": "Edit spreadsheet cells in a pane with IME-friendly input.",
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["contentScript.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
