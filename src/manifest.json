@@ -3,6 +3,20 @@
   "name": "Spreadsheet Pane Editor",
   "version": "0.1.0",
   "description": "Edit spreadsheet cells in a pane with IME-friendly input.",
+  "icons": {
+    "16": "assets/16.png",
+    "32": "assets/32.png",
+    "48": "assets/48.png",
+    "128": "assets/128.png"
+  },
+  "action": {
+    "default_icon": {
+      "16": "assets/16.png",
+      "32": "assets/32.png",
+      "48": "assets/48.png",
+      "128": "assets/128.png"
+    }
+  },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
