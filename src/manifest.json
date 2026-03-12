@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Spreadsheet Pane Editor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Edit spreadsheet cells in a pane with IME-friendly input.",
   "icons": {
     "16": "assets/16.png",
@@ -19,7 +19,7 @@
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
+      "matches": ["https://docs.google.com/spreadsheets/*"],
       "js": ["contentScript.js"],
       "run_at": "document_idle"
     }
