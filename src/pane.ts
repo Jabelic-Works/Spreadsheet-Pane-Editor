@@ -24,6 +24,8 @@ export type PaneController = {
   close: () => void;
   focus: (nextValue?: string | null) => void;
   containsEvent: (event: Event) => boolean;
+  hasTextFocus: () => boolean;
+  handlePaste: (event: ClipboardEvent) => boolean;
   isOpen: () => boolean;
   isDirty: () => boolean;
   getValue: () => string;
@@ -57,6 +59,34 @@ export function createPaneController(): PaneController {
     return paneRefs?.container.dataset.open === "true";
   }
 
+  function hasTextFocus(): boolean {
+    if (!paneRefs || !isPaneVisible()) {
+      return false;
+    }
+
+    return (
+      paneRefs.root.activeElement === paneRefs.textarea ||
+      paneRefs.textarea.matches(":focus") ||
+      document.activeElement === paneRefs.host
+    );
+  }
+
+  function isLocalEditShortcut(event: KeyboardEvent): boolean {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey) {
+      return false;
+    }
+
+    const key = event.key.toLowerCase();
+    return (
+      key === "a" ||
+      key === "c" ||
+      key === "v" ||
+      key === "x" ||
+      key === "y" ||
+      key === "z"
+    );
+  }
+
   function startExternalSync(
     sessionId: number,
     getLatestValue: () => string | null,
@@ -87,6 +117,49 @@ export function createPaneController(): PaneController {
     } finally {
       isCommitting = false;
     }
+  }
+
+  function applyPastedText(text: string): boolean {
+    if (!paneRefs) {
+      return false;
+    }
+
+    const textarea = paneRefs.textarea;
+    const start = textarea.selectionStart ?? textarea.value.length;
+    const end = textarea.selectionEnd ?? textarea.value.length;
+
+    textarea.setRangeText(text, start, end, "end");
+    textarea.dispatchEvent(
+      new InputEvent("input", {
+        bubbles: true,
+        inputType: "insertFromPaste",
+        data: text
+      })
+    );
+
+    return true;
+  }
+
+  function handlePaste(event: ClipboardEvent): boolean {
+    if (!paneRefs || !isPaneVisible()) {
+      return false;
+    }
+
+    const path = event.composedPath?.() ?? [];
+    const shouldHandle = path.includes(paneRefs.host) || hasTextFocus();
+    if (!shouldHandle) {
+      return false;
+    }
+
+    const pastedText = event.clipboardData?.getData("text/plain");
+    if (pastedText == null) {
+      return false;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    return applyPastedText(pastedText);
   }
 
   function ensurePane(): PaneRefs {
@@ -267,6 +340,11 @@ export function createPaneController(): PaneController {
     });
 
     textarea.addEventListener("keydown", (event) => {
+      if (isLocalEditShortcut(event)) {
+        event.stopPropagation();
+        return;
+      }
+
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
         if (event.isComposing || isComposing) {
           return;
@@ -282,6 +360,22 @@ export function createPaneController(): PaneController {
         event.stopPropagation();
         onCancel();
       }
+    });
+
+    textarea.addEventListener("copy", (event) => {
+      event.stopPropagation();
+    });
+    textarea.addEventListener("cut", (event) => {
+      event.stopPropagation();
+    });
+    textarea.addEventListener("paste", (event) => {
+      if (handlePaste(event)) {
+        return;
+      }
+      event.stopPropagation();
+    });
+    textarea.addEventListener("contextmenu", (event) => {
+      event.stopPropagation();
     });
 
     saveButton.addEventListener("click", () => {
@@ -346,6 +440,14 @@ export function createPaneController(): PaneController {
       }
       const path = event.composedPath?.() ?? [];
       return path.includes(paneRefs.host);
+    },
+
+    hasTextFocus() {
+      return hasTextFocus();
+    },
+
+    handlePaste(event) {
+      return handlePaste(event);
     },
 
     isOpen() {
