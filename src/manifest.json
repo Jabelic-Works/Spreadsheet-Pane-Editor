@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Spreadsheet Pane Editor",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Edit spreadsheet cells in a pane with IME-friendly input.",
   "icons": {
     "16": "assets/16.png",
