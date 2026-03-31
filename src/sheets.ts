@@ -18,6 +18,8 @@ type SheetsEditable = HTMLElement | HTMLInputElement | HTMLTextAreaElement;
 export type SheetsController = {
   handlePointerDown: (event: MouseEvent) => void;
   handleKeydown: (event: KeyboardEvent) => void;
+  handleClipboard: (event: Event) => void;
+  handleContextMenu: (event: MouseEvent) => void;
   handleFocusIn: () => void;
 };
 
@@ -529,6 +531,22 @@ export function createSheetsController(pane: PaneController): SheetsController {
     openPaneForGridTarget(gridTarget);
   }
 
+  function isPaneEditingShortcut(event: KeyboardEvent): boolean {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey) {
+      return false;
+    }
+
+    const key = event.key.toLowerCase();
+    return (
+      key === "a" ||
+      key === "c" ||
+      key === "v" ||
+      key === "x" ||
+      key === "y" ||
+      key === "z"
+    );
+  }
+
   return {
     handlePointerDown(event) {
       if (event.button !== 0) {
@@ -562,7 +580,12 @@ export function createSheetsController(pane: PaneController): SheetsController {
     },
 
     handleKeydown(event) {
-      if (pane.containsEvent(event)) {
+      if (pane.containsEvent(event) || pane.hasTextFocus()) {
+        // Keep native textarea shortcuts inside the pane instead of leaking to Sheets.
+        if (isPaneEditingShortcut(event)) {
+          event.stopPropagation();
+          event.stopImmediatePropagation();
+        }
         return;
       }
 
@@ -616,6 +639,29 @@ export function createSheetsController(pane: PaneController): SheetsController {
       if (event.key === "F2") {
         openPaneFromKeyboard();
       }
+    },
+
+    handleClipboard(event) {
+      const clipboardEvent = event as ClipboardEvent;
+      if (clipboardEvent.type === "paste" && pane.handlePaste(clipboardEvent)) {
+        return;
+      }
+
+      if (!pane.containsEvent(event) && !pane.hasTextFocus()) {
+        return;
+      }
+
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+    },
+
+    handleContextMenu(event) {
+      if (!pane.containsEvent(event) && !pane.hasTextFocus()) {
+        return;
+      }
+
+      event.stopPropagation();
+      event.stopImmediatePropagation();
     },
 
     handleFocusIn() {

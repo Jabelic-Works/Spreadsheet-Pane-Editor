@@ -21,7 +21,7 @@
     {
       "matches": ["https://docs.google.com/spreadsheets/*"],
       "js": ["contentScript.js"],
-      "run_at": "document_idle"
+      "run_at": "document_start"
     }
   ]
 }

@@ -12,5 +12,9 @@ export function bootstrap(): void {
 
   window.addEventListener("pointerdown", sheets.handlePointerDown, true);
   window.addEventListener("keydown", sheets.handleKeydown, true);
+  window.addEventListener("copy", sheets.handleClipboard, true);
+  window.addEventListener("cut", sheets.handleClipboard, true);
+  window.addEventListener("paste", sheets.handleClipboard, true);
+  window.addEventListener("contextmenu", sheets.handleContextMenu, true);
   window.addEventListener("focusin", sheets.handleFocusIn, true);
 }
