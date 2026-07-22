@@ -25,6 +25,7 @@ export type PaneController = {
   focus: (nextValue?: string | null) => void;
   containsEvent: (event: Event) => boolean;
   hasTextFocus: () => boolean;
+  handleKeydown: (event: KeyboardEvent) => boolean;
   handlePaste: (event: ClipboardEvent) => boolean;
   isOpen: () => boolean;
   isDirty: () => boolean;
@@ -85,6 +86,34 @@ export function createPaneController(): PaneController {
       key === "y" ||
       key === "z"
     );
+  }
+
+  function isPaneKeyboardEvent(event: KeyboardEvent): boolean {
+    if (!paneRefs || !isPaneVisible()) {
+      return false;
+    }
+
+    const path = event.composedPath?.() ?? [];
+    return path.includes(paneRefs.host) || hasTextFocus();
+  }
+
+  function runPaneKeyboardCommand(event: KeyboardEvent): boolean {
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+      if (event.isComposing || isComposing) {
+        return true;
+      }
+      event.preventDefault();
+      void requestCommit();
+      return true;
+    }
+
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onCancel();
+      return true;
+    }
+
+    return false;
   }
 
   function startExternalSync(
@@ -340,25 +369,9 @@ export function createPaneController(): PaneController {
     });
 
     textarea.addEventListener("keydown", (event) => {
-      if (isLocalEditShortcut(event)) {
+      if (isLocalEditShortcut(event) || runPaneKeyboardCommand(event)) {
         event.stopPropagation();
         return;
-      }
-
-      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-        if (event.isComposing || isComposing) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        void requestCommit();
-        return;
-      }
-
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        onCancel();
       }
     });
 
@@ -444,6 +457,17 @@ export function createPaneController(): PaneController {
 
     hasTextFocus() {
       return hasTextFocus();
+    },
+
+    handleKeydown(event) {
+      if (!isPaneKeyboardEvent(event)) {
+        return false;
+      }
+
+      runPaneKeyboardCommand(event);
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      return true;
     },
 
     handlePaste(event) {

@@ -55,7 +55,7 @@ export function createSheetsController(pane: PaneController): SheetsController {
   }
 
   function findClosestBySelectors(
-    target: HTMLElement,
+    target: Element,
     selectors: readonly string[]
   ): HTMLElement | null {
     for (const selector of selectors) {
@@ -65,6 +65,10 @@ export function createSheetsController(pane: PaneController): SheetsController {
       }
     }
     return null;
+  }
+
+  function getEventTargetElement(event: Event): Element | null {
+    return event.target instanceof Element ? event.target : null;
   }
 
   function isElementVisible(element: HTMLElement): boolean {
@@ -189,6 +193,12 @@ export function createSheetsController(pane: PaneController): SheetsController {
 
   function normalizeSheetsText(value: string): string {
     return value.replace(/\r\n/g, "\n").replace(/\n$/, "");
+  }
+
+  function consumeSheetsKeyboardEvent(event: KeyboardEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
   }
 
   function fireInputEvents(
@@ -325,9 +335,11 @@ export function createSheetsController(pane: PaneController): SheetsController {
   }
 
   async function setSheetsValue(value: string): Promise<boolean> {
+    const expectedValue = normalizeSheetsText(value);
+
     return retryWithDelays(SET_VALUE_RETRY_DELAYS_MS, async () => {
       const current = getSheetsValue();
-      if (current === value) {
+      if (current === expectedValue) {
         return true;
       }
 
@@ -339,7 +351,7 @@ export function createSheetsController(pane: PaneController): SheetsController {
       applyValueToEditable(target, value);
       invalidateDomCache();
       await wait(60);
-      return getSheetsValue() === value;
+      return getSheetsValue() === expectedValue;
     });
   }
 
@@ -366,7 +378,7 @@ export function createSheetsController(pane: PaneController): SheetsController {
     return null;
   }
 
-  function findGridTargetFromPointer(target: HTMLElement): HTMLElement | null {
+  function findGridTargetFromPointer(target: Element): HTMLElement | null {
     if (findClosestBySelectors(target, SHEETS_HEADER_SELECTORS)) {
       return null;
     }
@@ -374,7 +386,7 @@ export function createSheetsController(pane: PaneController): SheetsController {
     return findClosestBySelectors(target, SHEETS_GRID_SELECTORS);
   }
 
-  function isSheetsEditableTarget(target: HTMLElement | null): boolean {
+  function isSheetsEditableTarget(target: Element | null): boolean {
     if (!target) {
       return false;
     }
@@ -522,29 +534,14 @@ export function createSheetsController(pane: PaneController): SheetsController {
     pane.focus(pane.isDirty() ? undefined : getSheetsValue());
   }
 
-  function openPaneFromKeyboard(): void {
+  function openPaneFromKeyboard(): boolean {
     const gridTarget = getGridFocusTarget();
     if (!gridTarget) {
-      return;
-    }
-
-    openPaneForGridTarget(gridTarget);
-  }
-
-  function isPaneEditingShortcut(event: KeyboardEvent): boolean {
-    if (!(event.metaKey || event.ctrlKey) || event.altKey) {
       return false;
     }
 
-    const key = event.key.toLowerCase();
-    return (
-      key === "a" ||
-      key === "c" ||
-      key === "v" ||
-      key === "x" ||
-      key === "y" ||
-      key === "z"
-    );
+    openPaneForGridTarget(gridTarget);
+    return true;
   }
 
   return {
@@ -564,7 +561,7 @@ export function createSheetsController(pane: PaneController): SheetsController {
         return;
       }
 
-      const target = event.target as HTMLElement | null;
+      const target = getEventTargetElement(event);
       if (!target) {
         return;
       }
@@ -580,17 +577,12 @@ export function createSheetsController(pane: PaneController): SheetsController {
     },
 
     handleKeydown(event) {
-      if (pane.containsEvent(event) || pane.hasTextFocus()) {
-        // Keep native textarea shortcuts inside the pane instead of leaking to Sheets.
-        if (isPaneEditingShortcut(event)) {
-          event.stopPropagation();
-          event.stopImmediatePropagation();
-        }
+      if (pane.handleKeydown(event)) {
         return;
       }
 
       if (pane.isOpen()) {
-        const target = event.target as HTMLElement | null;
+        const target = getEventTargetElement(event);
         if (!isSheetsEditableTarget(target)) {
           if (
             event.key === "Enter" &&
@@ -601,24 +593,24 @@ export function createSheetsController(pane: PaneController): SheetsController {
             if (event.isComposing) {
               return;
             }
-            event.preventDefault();
-            event.stopPropagation();
+            consumeSheetsKeyboardEvent(event);
             focusPaneFromSelection();
             return;
           }
 
           if (event.key === "F2") {
-            event.preventDefault();
-            event.stopPropagation();
+            consumeSheetsKeyboardEvent(event);
             focusPaneFromSelection();
           }
         }
         return;
       }
 
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
+      if (
+        event.key === "Escape" &&
+        isSheetsEditableTarget(getEventTargetElement(event))
+      ) {
+        consumeSheetsKeyboardEvent(event);
         scheduleFocusRestore();
         return;
       }
@@ -632,12 +624,16 @@ export function createSheetsController(pane: PaneController): SheetsController {
         if (event.isComposing) {
           return;
         }
-        openPaneFromKeyboard();
+        if (openPaneFromKeyboard()) {
+          consumeSheetsKeyboardEvent(event);
+        }
         return;
       }
 
       if (event.key === "F2") {
-        openPaneFromKeyboard();
+        if (openPaneFromKeyboard()) {
+          consumeSheetsKeyboardEvent(event);
+        }
       }
     },
 
